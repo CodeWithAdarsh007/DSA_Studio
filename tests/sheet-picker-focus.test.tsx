@@ -7,9 +7,11 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UNIQUE_PROBLEM_IDS } from "@/data/problems";
 import { Route } from "@/routes/_authenticated.sheets";
 
 const OWNER = "00000000-0000-4000-8000-000000000101";
+const sheetState = vi.hoisted(() => ({ problemIds: ["gfg-dfs"] }));
 const VERSION = "2026-12-08T12:00:00+00:00";
 
 vi.mock("@/lib/auth/auth.middleware", () => ({ authMiddleware: {} }));
@@ -39,7 +41,7 @@ vi.mock("@tanstack/react-start", () => ({
                           owner_id: OWNER,
                           title: "Graph practice",
                           description: "",
-                          draft_content: { problemIds: ["gfg-dfs"] },
+                          draft_content: { problemIds: sheetState.problemIds },
                           updated_at: VERSION,
                           published_at: null,
                         },
@@ -94,6 +96,7 @@ function pressEnterOnFocused() {
 
 beforeEach(() => {
   window.scrollTo = vi.fn() as never;
+  sheetState.problemIds = ["gfg-dfs"];
 });
 
 afterEach(cleanup);
@@ -136,5 +139,27 @@ describe("My Sheets problem picker focus", () => {
 
     expect(screen.getByRole("button", { name: "Remove Word Ladder II" })).toBeTruthy();
     expect(document.activeElement).toBe(first);
+  });
+
+  it("returns focus to the search field when adding the 80th problem", async () => {
+    // Seed 79 problems, leaving both Word Ladder results unmatched, so one
+    // match remains after the add and only the 80-problem limit can send
+    // focus back to the search field.
+    sheetState.problemIds = UNIQUE_PROBLEM_IDS.filter(
+      (id) => id !== "word-ladder" && id !== "word-ladder-ii",
+    ).slice(0, 79);
+    expect(sheetState.problemIds).toHaveLength(79);
+
+    const search = await openPicker("word ladder");
+
+    const first = screen.getByRole("button", { name: "Add Word Ladder" });
+    first.focus();
+    pressEnterOnFocused();
+
+    expect(screen.getByRole("button", { name: "Remove Word Ladder" })).toBeTruthy();
+    expect(screen.getByText("Selected problems (80/80)")).toBeTruthy();
+    const remaining = screen.getByRole("button", { name: "Add Word Ladder II" });
+    expect((remaining as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(search);
   });
 });
